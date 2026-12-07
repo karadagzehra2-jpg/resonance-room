@@ -82,7 +82,7 @@ small{font-size:9px;color:#727a82}
 <button id="auto">AUTO STEP</button>
 </div>
 <p class="note">Click a floor plate or press SPACE. In section view the concealed transmission system becomes visible.</p>
-<p class="note"><b>3D · VR:</b> walk into the room at 1:1. Drag to look, W/S walk, A/D turn; walk onto a plate or click it to play. On Quest 3 (Quest Browser, HTTPS link) press ENTER VR: pinch thumb + index to walk, thumb + ring to turn left, thumb + pinky to turn right; step on the plates or touch them with your hand; the panel at your left hip toggles auto step, wall material, the hidden system and a 1:70 model.</p>
+<p class="note"><b>3D · VR:</b> walk into the room at 1:1. Drag to look, W/S walk, A/D turn; walk onto a plate or click it to play. Without a headset, START CAMERA lets you walk with the same pinches in front of your webcam. On Quest 3 (Quest Browser, HTTPS link) press ENTER VR: pinch thumb + index to walk, thumb + ring to turn left, thumb + pinky to turn right; step on the plates or touch them with your hand; the panel at your left hip toggles auto step, wall material, the hidden system and a 1:70 model.</p>
 </div>
 
 <div class="section">
@@ -447,13 +447,18 @@ import * as THREE from "three";
    poke panel at your left hip: AUTO STEP · MATERIAL · HIDDEN SYSTEM · 1:70 MODEL                                        */
 const $=id=>document.getElementById(id);
 const RW=8.4,RD=6.0,RH=3.6,WZ=-RD/2,PLATE_R=.5;
+// 1:70 convention, stated explicitly: the room is authored as a 1:70 model (MODEL = 1/70) inside a ROOT shown ×70, so for the visitor
+// 1 unit = 1 m; the WebXR head pose is never multiplied by 1/70. "1:70 MODEL" sets ROOT = ×1 and places the model at table height
+// (eye 1.60 m ↔ 1.60/70 ≈ 0.02286 model units).
+const SCALE={MODEL:1/70,ROOT:70,EYE:1.6};
 const PADS=[[-2.6,.7],[-1.3,-.5],[0,.5],[1.3,-.7],[2.6,.5]];// plan positions (x, z), following the interior drawing
 const MATC={metal:{c:0xc4c8c5,m:.4,r:.38},wood:{c:0xa07448,m:0,r:.6},stone:{c:0x918d85,m:0,r:.9},composite:{c:0x6f7b7e,m:.2,r:.5}};
-let on3d=false,renderer,scene,camera,dolly,world,clock,started=false;
+let on3d=false,renderer,scene,camera,dolly,world,root,clock,started=false;
 const btn3d=document.createElement("button");btn3d.id="v3d";btn3d.textContent="3D · VR";document.querySelector("#vInterior").parentNode.appendChild(btn3d);
 const wrap=document.createElement("div");wrap.id="w3d";wrap.style.cssText="position:absolute;inset:0;display:none";$("stage").appendChild(wrap);
 const ui=document.createElement("div");ui.style.cssText="position:absolute;left:20px;bottom:56px;display:flex;gap:7px;flex-wrap:wrap;z-index:3";
-ui.innerHTML='<button id="bVR">ENTER VR · QUEST 3</button><button id="bHid">SHOW HIDDEN SYSTEM</button><button id="bMaq">MODEL 1:70</button><button id="bHome">RESET POSITION</button>';wrap.appendChild(ui);
+ui.innerHTML='<button id="bVR">ENTER VR · QUEST 3</button><button id="bHid">SHOW HIDDEN SYSTEM</button><button id="bMaq">MODEL 1:70</button><button id="bHome">RESET POSITION</button><button id="bCam">START CAMERA</button><button id="bCamStop">STOP CAMERA</button>';
+const camV=document.createElement("video");camV.playsInline=true;camV.muted=true;const camO=document.createElement("canvas");[camV,camO].forEach(e=>{e.style.cssText="position:absolute;right:20px;top:200px;width:220px;transform:scaleX(-1);border-radius:4px;display:none;z-index:3;pointer-events:none"});wrap.append(camV,camO);wrap.appendChild(ui);
 const dbg=document.createElement("div");dbg.className="badge";dbg.style.cssText="position:absolute;right:20px;top:56px;max-width:300px;font-size:10px;line-height:1.5;letter-spacing:.06em;z-index:3";wrap.appendChild(dbg);
 function show3d(v){on3d=v;wrap.style.display=v?"block":"none";$("c").style.display=v?"none":"block";btn3d.classList.toggle("active",v);
  if(v){["vInterior","vSection","vDetail"].forEach(i=>$(i).classList.remove("active"));$("viewTitle").textContent="3D / WALK-IN · QUEST 3";$("hint").textContent="DRAG TO LOOK · W/S WALK · A/D TURN · WALK ONTO A PLATE OR CLICK IT";if(!started)init();onResize()}
@@ -468,7 +473,7 @@ const plateTex=()=>tex(256,256,(x,w,h)=>{const g=x.createRadialGradient(100,90,1
 /* ---------- scene ---------- */
 let floorMat,panels=[],plates=[],hidden,pulses=[],rings=[],panelMat,maq=false,showHid=false,home;
 function init(){started=true;renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.xr.enabled=true;wrap.prepend(renderer.domElement);renderer.domElement.style.cssText="display:block;width:100%;height:100%";
- scene=new THREE.Scene();scene.background=new THREE.Color(0x0d0f11);camera=new THREE.PerspectiveCamera(70,1,.03,200);dolly=new THREE.Group();dolly.add(camera);scene.add(dolly);world=new THREE.Group();scene.add(world);clock=new THREE.Clock();
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x0d0f11);camera=new THREE.PerspectiveCamera(70,1,.03,200);dolly=new THREE.Group();dolly.add(camera);scene.add(dolly);root=new THREE.Group();world=new THREE.Group();world.scale.setScalar(SCALE.MODEL);root.add(world);root.scale.setScalar(SCALE.ROOT);scene.add(root);clock=new THREE.Clock();
  home=()=>{dolly.position.set(0,0,2.4);dolly.rotation.set(0,0,0);camera.position.set(0,1.6,0);yaw=0;pitch=-.08;applyLook()};
  scene.add(new THREE.HemisphereLight(0xe8e2d6,0x3a3530,1.7));scene.add(new THREE.AmbientLight(0xffffff,.25));
  [[-2.4,0],[2.4,0],[0,-1.6]].forEach(([x,z])=>{const s=new THREE.SpotLight(0xffe8c8,26,12,.9,.6,1.4);s.position.set(x,RH-.1,z+.6);s.target.position.set(x,0,z-.6);s.castShadow=true;s.shadow.mapSize.set(1024,1024);world.add(s,s.target)});
@@ -522,21 +527,37 @@ function bindDesktop(){const el=renderer.domElement;let drag=null,moved=0;el.add
  el.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];moved+=Math.abs(dx)+Math.abs(dy);drag=[e.clientX,e.clientY];yaw-=dx*.004;pitch=Math.max(-1.3,Math.min(1.3,pitch-dy*.004));applyLook()});
  el.addEventListener("pointerup",e=>{drag=null;if(moved<5){const r=el.getBoundingClientRect(),ndc=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(ndc,camera);const hit=rc.intersectObjects(plates.map(p=>p.top))[0];if(hit){try{initAudio()}catch(_){}trigger(plates.find(p=>p.top===hit.object).i)}}});
  addEventListener("keydown",e=>{if(!on3d)return;keys[e.code]=true;if(["KeyW","KeyS","KeyA","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code))e.preventDefault()});addEventListener("keyup",e=>keys[e.code]=false);
- $("bHid").onclick=()=>setHidden(!showHid);$("bMaq").onclick=()=>setMaq(!maq);$("bHome").onclick=()=>{setMaq(false);home()};$("bVR").onclick=enterVR}
+ $("bHid").onclick=()=>setHidden(!showHid);$("bCam").onclick=startCam;$("bCamStop").onclick=stopCam;$("bMaq").onclick=()=>setMaq(!maq);$("bHome").onclick=()=>{setMaq(false);home()};$("bVR").onclick=enterVR}
 function setHidden(v){showHid=v;hidden.visible=v;floorMat.opacity=v?.28:1;floorMat.depthWrite=!v;$("bHid").classList.toggle("active",v);drawPanel()}
 // 1:70 convention: the room shrinks to a model in front of you at table height; your head pose is never scaled
-function setMaq(v){maq=v;$("bMaq").classList.toggle("active",v);if(v){const p=new THREE.Vector3(),d=new THREE.Vector3();camera.getWorldPosition(p);camera.getWorldDirection(d);d.y=0;d.normalize();world.scale.setScalar(1/70);world.position.set(p.x+d.x*.55,.85,p.z+d.z*.55);world.rotation.y=dolly.rotation.y}else{world.scale.setScalar(1);world.position.set(0,0,0);world.rotation.y=0}drawPanel()}
+function setMaq(v){maq=v;$("bMaq").classList.toggle("active",v);if(v){const p=new THREE.Vector3(),d=new THREE.Vector3();camera.getWorldPosition(p);camera.getWorldDirection(d);d.y=0;d.normalize();root.scale.setScalar(1);root.position.set(p.x+d.x*.55,.85,p.z+d.z*.55);root.rotation.y=dolly.rotation.y}else{root.scale.setScalar(SCALE.ROOT);root.position.set(0,0,0);root.rotation.y=0}drawPanel()}
 /* ---------- WebXR: gestures, controllers, poke panel ---------- */
 const PRESS=.22,RELEASE=.32,WALK=1.2,TURN=THREE.MathUtils.degToRad(40);const JN={wrist:"wrist",thumb:"thumb-tip",index:"index-finger-tip",ring:"ring-finger-tip",pinky:"pinky-finger-tip",midBase:"middle-finger-phalanx-proximal"};
 const xrSt=[{},{}];let hands=[],ctrls=[],ctrlWalk=[false,false],panel,pctx,ptex,pbtns=[],cool=0,autoOn=false,autoT=0;
 function gesture(st,pts){if(!pts){st.walk=st.right=st.left=false;return}const d=(a,b)=>a.distanceTo(b),size=Math.max(1e-4,d(pts.wrist,pts.midBase));const n={walk:d(pts.thumb,pts.index)/size,right:d(pts.thumb,pts.pinky)/size,left:d(pts.thumb,pts.ring)/size};
  for(const k of["walk","right","left"]){if(st[k]){if(n[k]>RELEASE)st[k]=false}else if(n[k]<PRESS)st[k]=true}}
+const GRES=ss=>{for(const k of["walk","right","left"])for(let i=0;i<ss.length;i++)if(ss[i]&&ss[i][k])return{k,hand:i===0?"left":"right"};return null};
+const V3=a=>new THREE.Vector3(...a);
+const GTEST=(()=>{const H=tip=>{const p={wrist:[0,0,0],midBase:[0,.09,0],thumb:[.05,.1,0],index:[-.02,.17,0],ring:[-.06,.14,0],pinky:[-.08,.12,0]};if(tip)p.thumb=p[tip].map((v,i)=>v+(i===0?.004:0));const o={};for(const k in p)o[k]=V3(p[k]);return o};
+ const T=[],st=()=>({walk:false,right:false,left:false});let s;s=st();gesture(s,H(null));T.push(["open hand → none",!s.walk&&!s.right&&!s.left]);s=st();gesture(s,H("index"));T.push(["thumb+index → walk",s.walk]);
+ s=st();gesture(s,H("pinky"));T.push(["thumb+pinky → right",s.right&&!s.walk]);s=st();gesture(s,H("ring"));T.push(["thumb+ring → left",s.left]);
+ s=st();gesture(s,H("index"));const m=H(null);m.thumb=V3([-.02+.025,.17,0]);gesture(s,m);T.push(["hysteresis 0.22 / 0.32",s.walk]);s=st();gesture(s,H("index"));gesture(s,null);T.push(["hand lost → stop",!s.walk]);
+ T.push(["priority walk > right",GRES([{walk:false,right:true,left:false},{walk:true,right:false,left:false}]).k==="walk"]);const ok=T.filter(t=>t[1]).length;console.log("[gesture tests]",T.map(t=>(t[1]?"✓ ":"✗ ")+t[0]).join(" | "));return ok+"/"+T.length})();
+const CAM={on:false,lm:null,stream:null,err:"",hands:0,st:[{},{}],lastVT:-1};
+async function startCam(){if(renderer&&renderer.xr.isPresenting)return;if(!confirm("Webcam access will be requested for hand tracking. Frames are processed on this device only. Continue?"))return;
+ try{CAM.err="loading MediaPipe…";const v=await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");const fs=await v.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+  CAM.lm=CAM.lm||await v.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:"GPU"},runningMode:"VIDEO",numHands:2});
+  CAM.stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480}});camV.srcObject=CAM.stream;await camV.play();CAM.on=true;CAM.err="";camV.style.display=camO.style.display="block"}catch(e){CAM.on=false;CAM.err="Camera error: "+(e.message||e)}}
+function stopCam(){CAM.on=false;CAM.stream&&CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null;camV.style.display=camO.style.display="none";CAM.st.forEach(s=>gesture(s,null));CAM.hands=0}
+function camFrame(){if(!CAM.on||!CAM.lm||camV.readyState<2||camV.currentTime===CAM.lastVT)return;CAM.lastVT=camV.currentTime;const res=CAM.lm.detectForVideo(camV,performance.now()),Ls=res.landmarks||[],hd=res.handednesses||res.handedness||[];CAM.hands=Ls.length;
+ camO.width=camV.videoWidth;camO.height=camV.videoHeight;const x=camO.getContext("2d");x.clearRect(0,0,camO.width,camO.height);const seen=[false,false];
+ Ls.forEach((l,h)=>{const side=(hd[h]&&hd[h][0]&&hd[h][0].categoryName)==="Left"?1:0;seen[side]=true;const P=i=>V3([l[i].x,l[i].y,l[i].z]);gesture(CAM.st[side],{wrist:P(0),midBase:P(9),thumb:P(4),index:P(8),ring:P(16),pinky:P(20)});x.fillStyle="#d1a866";l.forEach(p=>{x.beginPath();x.arc(p.x*camO.width,p.y*camO.height,3,0,7);x.fill()})});[0,1].forEach(i=>{if(!seen[i])gesture(CAM.st[i],null)})}
 function handPts(h){const j=h.joints;if(!j||!j.wrist)return null;const o={};for(const k in JN){const q=j[JN[k]];if(!q||!q.visible)return null;o[k]=new THREE.Vector3();q.getWorldPosition(o[k])}return o}
 const PB=[["AUTO STEP",()=>toggleAuto()],["MATERIAL",()=>{const o=[...controls.material.options].map(x=>x.value),i=o.indexOf(mat());controls.material.value=o[(i+1)%o.length];controls.material.dispatchEvent(new Event("change"))}],["HIDDEN",()=>setHidden(!showHid)],["1:70",()=>setMaq(!maq)]];
 function toggleAuto(){$("auto").click()}
 function drawPanel(hot=-1){if(!pctx)return;const x=pctx;x.fillStyle="rgba(14,16,18,.92)";x.fillRect(0,0,640,400);x.strokeStyle="#b68b4c";x.lineWidth=4;x.strokeRect(2,2,636,396);
  x.fillStyle="#e9ecef";x.font="700 34px Arial";x.fillText("RESONANCE ROOM",22,50);x.font="22px Arial";x.fillStyle="#aeb5bc";x.fillText(`plate ${active<0?"—":active+1} · energy ${Math.round(energyPulse)}% · panel ${Math.round(wallPulse)}%`,22,88);
- x.fillText(`wall: ${controls.material.options[controls.material.selectedIndex].text}`,22,120);x.fillStyle="#777f87";x.font="18px Arial";x.fillText("pinch index = walk · ring = left · pinky = right",22,152);
+ x.fillText(`wall: ${controls.material.options[controls.material.selectedIndex].text}`,22,120);x.fillStyle="#777f87";x.font="18px Arial";x.fillText(renderer&&renderer.xr.isPresenting?"▸ "+lastAct:"pinch index = walk · ring = left · pinky = right",22,152);
  PB.forEach(([t],i)=>{const bx=14+i*156,by=190,on=(t==="AUTO STEP"&&auto)||(t==="HIDDEN"&&showHid)||(t==="1:70"&&maq);x.fillStyle=hot===i?"#d1a866":on?"#b68b4c":"#252a2f";x.fillRect(bx,by,144,190);x.strokeStyle="#4a5057";x.strokeRect(bx,by,144,190);x.fillStyle=hot===i||on?"#111":"#eef1f3";x.font="700 22px Arial";x.textAlign="center";x.fillText(t,bx+72,by+102);x.textAlign="left"});ptex.needsUpdate=true}
 function bindXR(){hands=[renderer.xr.getHand(0),renderer.xr.getHand(1)];hands.forEach(h=>dolly.add(h));
  const tipM=new THREE.MeshBasicMaterial({color:0xd1a866});ctrls=[renderer.xr.getController(0),renderer.xr.getController(1)];ctrls.forEach((c,i)=>{dolly.add(c);const s=new THREE.Mesh(new THREE.SphereGeometry(.015,12,8),tipM);s.position.z=-.06;c.add(s);c.userData.tip=s;c.addEventListener("selectstart",()=>ctrlWalk[i]=true);c.addEventListener("selectend",()=>ctrlWalk[i]=false);c.addEventListener("connected",e=>c.userData.src=e.data)});
@@ -544,19 +565,19 @@ function bindXR(){hands=[renderer.xr.getHand(0),renderer.xr.getHand(1)];hands.fo
  panel=new THREE.Mesh(new THREE.PlaneGeometry(.4,.25),new THREE.MeshBasicMaterial({map:ptex,transparent:true}));panel.position.set(-.45,.95,-.34);panel.rotation.set(-.55,.55,0,"YXZ");dolly.add(panel);panel.visible=false;drawPanel();
  // hand joint markers (Quest shows no hands in WebXR by itself)
  hands.forEach(h=>{h.userData.dots=[];for(let k=0;k<25;k++){const d=new THREE.Mesh(new THREE.BoxGeometry(.012,.012,.012),new THREE.MeshBasicMaterial({color:0xeae3d8}));d.visible=false;dolly.add(d);h.userData.dots.push(d)}});
- renderer.xr.addEventListener("sessionstart",()=>{panel.visible=true;$("bVR").textContent="EXIT VR";setMaq(false)});renderer.xr.addEventListener("sessionend",()=>{panel.visible=false;$("bVR").textContent="ENTER VR · QUEST 3";home()});
+ renderer.xr.addEventListener("sessionstart",()=>{stopCam();everHands=false;xrStart=performance.now();panel.visible=true;$("bVR").textContent="EXIT VR";setMaq(false)});renderer.xr.addEventListener("sessionend",()=>{panel.visible=false;$("bVR").textContent="ENTER VR · QUEST 3";home()});
  const set=ok=>{if(!ok){$("bVR").disabled=true;$("bVR").textContent="VR N/A (OPEN IN QUEST BROWSER, HTTPS)"}};if(!navigator.xr)set(false);else navigator.xr.isSessionSupported("immersive-vr").then(set).catch(()=>set(false))}
 async function enterVR(){const s=renderer.xr.getSession();if(s){s.end();return}try{initAudio()}catch(_){}try{const ses=await navigator.xr.requestSession("immersive-vr",{optionalFeatures:["local-floor","hand-tracking"]});renderer.xr.setReferenceSpaceType("local-floor");await renderer.xr.setSession(ses)}catch(e){dbg.textContent="VR could not start: "+e.message}}
 /* ---------- loop ---------- */
-const fwd=new THREE.Vector3(),cw=new THREE.Vector3(),tipW=new THREE.Vector3();let fps=60;
+const fwd=new THREE.Vector3(),cw=new THREE.Vector3(),tipW=new THREE.Vector3();let fps=60,everHands=false,xrStart=0,lastAct="";
 function loop(){const dt=Math.min(.05,clock.getDelta()),now=performance.now(),xr=renderer.xr.isPresenting;fps=fps*.95+.05/Math.max(dt,1e-3);
- let walk=0,turn=0,strafe=0;const tips=[];let handSeen=false;
+ let walk=0,turn=0,strafe=0,act=null;const tips=[];let handSeen=false;
  if(xr){hands.forEach((h,i)=>{const p=handPts(h);gesture(xrSt[i],p);const dots=h.userData.dots;let k=0;if(h.joints)for(const n in h.joints){const j=h.joints[n];if(dots[k]){dots[k].visible=!!(j&&j.visible);if(j&&j.visible){j.getWorldPosition(tipW);dots[k].position.copy(dolly.worldToLocal(tipW.clone()))}}k++}if(p){handSeen=true;tips.push(p.index)}});
-  for(const st of xrSt){if(st.walk)walk=1;else if(st.right)turn=-1;else if(st.left)turn=1}
+  act=GRES(xrSt);if(act){if(act.k==="walk")walk=1;else if(act.k==="right")turn=-1;else turn=1}if(handSeen)everHands=true;
   ctrls.forEach((c,i)=>{const src=c.userData.src;if(!src||src.hand)return;c.userData.tip.getWorldPosition(tipW);tips.push(tipW.clone());if(ctrlWalk[i])walk=1;const gp=src.gamepad;if(!gp)return;const ax=gp.axes,b=gp.buttons;
    if(src.handedness==="left"){if(Math.abs(ax[3]||0)>.2)walk=-(ax[3]);if(Math.abs(ax[2]||0)>.2)strafe=ax[2]}else if(Math.abs(ax[2]||0)>.2)turn=-(ax[2]);
    c.userData.btn=c.userData.btn||{};const fire=(k,on,fn)=>{if(on&&!c.userData.btn[k])fn();c.userData.btn[k]=on};if(src.handedness==="right"){fire("A",b[4]&&b[4].pressed,toggleAuto);fire("B",b[5]&&b[5].pressed,()=>setHidden(!showHid))}else fire("Y",b[5]&&b[5].pressed,()=>setMaq(!maq))})}
- else{if(keys.KeyW||keys.ArrowUp)walk=1;if(keys.KeyS||keys.ArrowDown)walk=-1;if(keys.KeyA||keys.ArrowLeft)turn=1;if(keys.KeyD||keys.ArrowRight)turn=-1}
+ else{camFrame();act=CAM.on?GRES(CAM.st):null;if(act){if(act.k==="walk")walk=1;else if(act.k==="right")turn=-1;else turn=1}if(keys.KeyW||keys.ArrowUp)walk=1;if(keys.KeyS||keys.ArrowDown)walk=-1;if(keys.KeyA||keys.ArrowLeft)turn=1;if(keys.KeyD||keys.ArrowRight)turn=-1}
  camera.getWorldDirection(fwd);fwd.y=0;if(fwd.lengthSq()>1e-6)fwd.normalize();const sp=WALK*(keys.ShiftLeft||keys.ShiftRight?2.2:1)*(maq?.35:1);
  if(walk)dolly.position.addScaledVector(fwd,sp*dt*walk);if(strafe)dolly.position.add(new THREE.Vector3(-fwd.z,0,fwd.x).multiplyScalar(sp*dt*strafe));
  if(turn){if(xr){camera.getWorldPosition(cw);dolly.position.sub(cw);dolly.position.applyAxisAngle(new THREE.Vector3(0,1,0),TURN*dt*turn);dolly.position.add(cw);dolly.rotation.y+=TURN*dt*turn}else{yaw+=TURN*dt*turn*1.4;applyLook()}}
@@ -568,7 +589,8 @@ function loop(){const dt=Math.min(.05,clock.getDelta()),now=performance.now(),xr
  cool-=dt;if(xr&&panel.visible){let hot=-1;panel.updateMatrixWorld();const pin=new THREE.Matrix4().copy(panel.matrixWorld).invert();for(const t of tips){const q=t.clone().applyMatrix4(pin);if(Math.abs(q.x)<.2&&Math.abs(q.y)<.125&&Math.abs(q.z)<.03){const u=(q.x+.2)/.4*640,v=(.125-q.y)/.25*400;if(v>190&&v<380){const i=Math.floor((u-14)/156);if(i>=0&&i<PB.length&&(u-14-i*156)<=144){hot=i;if(q.z<.012&&cool<=0){PB[i][1]();cool=.6}}}}}if(hot!==panel.userData.hot||now-(panel.userData.t||0)>300){panel.userData.hot=hot;panel.userData.t=now;drawPanel(hot)}}
  respond(now,dt);
  if(on3d||xr)renderer.render(scene,camera);
- if(now-(loop.t||0)>250){loop.t=now;dbg.innerHTML=`STATUS · DEBUG<br>XR: ${xr?"immersive-vr":"desktop"} · ${xr?(handSeen?"hands":"controllers"):"keys"}<br>gesture: ${walk?"walk":turn?(turn>0?"turn left":"turn right"):"—"}<br>scale: ${maq?"model 1:70":"1:1 · eye 1.6 m"} · FPS ${Math.round(fps)}<br>room 8.4 × 6.0 × 3.6 m (assumed)`}}
+ lastAct=act?act.hand+" hand · "+act.k:(walk?(xr?"controller":"keys")+" · walk":turn?"keys · turn":"—");
+ if(now-(loop.t||0)>250){loop.t=now;dbg.innerHTML=`STATUS · DEBUG<br>XR: ${xr?"immersive-vr · session on":"desktop · "+(navigator.xr?"WebXR available":"no WebXR")}<br>hands: ${xr?(handSeen?"WebXR hand tracking ✓":"not detected"):(CAM.on?"MediaPipe · "+CAM.hands+" hand(s)":"camera off")}${CAM.err?'<br><span style="color:#ff8a8a">'+CAM.err+"</span>":""}${xr&&!everHands&&now-xrStart>6000?'<br><span style="color:#ffcf5a">No hands detected: enable hand tracking in Quest settings (or use controllers).</span>':""}<br>active: ${lastAct}<br>forward ${walk?(sp*Math.abs(walk)).toFixed(1):"0.0"} m/s · turn ${turn?40:0}°/s<br>scale: ${maq?"1:70 model (root ×1)":"model 1:70 · root ×70"} · eye ${xr?"XR head pose":"1.60 m"}<br>gesture tests ${GTEST} · FPS ${Math.round(fps)}<br>room 8.4 × 6.0 × 3.6 m (assumed)`}}
 
 </script>
 </body>
