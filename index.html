@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RESONANCE ROOM — Acoustic Instrument</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#101214;color:#e9ecef;font-family:Inter,Arial,sans-serif}
+body{overflow:hidden}
+#app{display:grid;grid-template-columns:310px 1fr;height:100vh}
+aside{background:linear-gradient(180deg,#17191c,#0e1012);border-right:1px solid #30343a;padding:22px 20px;overflow:auto}
+h1{font-size:18px;letter-spacing:.12em;margin:0 0 5px;font-weight:700}
+.sub{font-size:11px;color:#9299a1;line-height:1.5;margin-bottom:22px}
+.section{border-top:1px solid #30343a;padding:17px 0}
+.section h2{font-size:10px;letter-spacing:.16em;color:#9fa6ad;margin:0 0 13px}
+label{display:flex;justify-content:space-between;font-size:11px;color:#cdd1d5;margin:11px 0 5px}
+input[type=range]{width:100%;accent-color:#d5a85b}
+select{width:100%;background:#202429;color:#e9ecef;border:1px solid #3a4047;padding:8px;border-radius:4px}
+button{background:#252a2f;color:#eef1f3;border:1px solid #4a5057;border-radius:5px;padding:9px 11px;cursor:pointer;font-size:11px;letter-spacing:.04em}
+button:hover{background:#30363d}
+button.active{background:#b68b4c;color:#111;border-color:#d1a866}
+.row{display:flex;gap:7px;flex-wrap:wrap}
+.readout{display:grid;grid-template-columns:1fr auto;gap:7px;font-size:11px;color:#aeb5bc}
+.readout b{color:#f0f2f3;font-weight:500}
+.note{font-size:10px;color:#777f87;line-height:1.45}
+#stage{position:relative;min-width:0;background:#0b0d0f}
+canvas{display:block;width:100%;height:100%}
+#topbar{position:absolute;left:20px;right:20px;top:17px;display:flex;justify-content:space-between;pointer-events:none}
+.badge{background:rgba(12,14,16,.78);border:1px solid rgba(200,205,210,.18);padding:8px 11px;border-radius:4px;font-size:10px;letter-spacing:.12em;color:#c9cdd0;backdrop-filter:blur(5px)}
+#hint{position:absolute;bottom:16px;left:20px;background:rgba(10,12,14,.74);border:1px solid rgba(220,220,220,.12);padding:9px 12px;border-radius:4px;font-size:10px;color:#9ea5ac}
+#enable{position:absolute;right:20px;bottom:16px}
+small{font-size:9px;color:#727a82}
+</style>
+</head>
+<body>
+<div id="app">
+<aside>
+<h1>RESONANCE ROOM</h1>
+<div class="sub">THE FLOOR-TO-WALL ACOUSTIC INSTRUMENT<br>Interactive architectural prototype</div>
+
+<div class="section">
+<h2>VIEW</h2>
+<div class="row">
+<button id="vInterior" class="active">INTERIOR</button>
+<button id="vSection">SECTION</button>
+<button id="vDetail">MECHANISM</button>
+</div>
+</div>
+
+<div class="section">
+<h2>INTERACTION</h2>
+<label>Pressure / step force <b id="pressureVal">72%</b></label>
+<input id="pressure" type="range" min="10" max="100" value="72">
+<label>Step frequency <b id="freqVal">1.8 Hz</b></label>
+<input id="freq" type="range" min="5" max="35" value="18">
+<label>Transmission efficiency <b id="transVal">84%</b></label>
+<input id="trans" type="range" min="20" max="100" value="84">
+<label>Floor flexibility <b id="flexVal">62%</b></label>
+<input id="flex" type="range" min="10" max="100" value="62">
+</div>
+
+<div class="section">
+<h2>WALL / ACOUSTICS</h2>
+<label>Wall resonance <b id="wallVal">78%</b></label>
+<input id="wall" type="range" min="10" max="100" value="78">
+<label>Room reflection <b id="reflectVal">66%</b></label>
+<input id="reflect" type="range" min="10" max="100" value="66">
+<label>Wall material</label>
+<select id="material">
+<option value="metal">Perforated aluminium</option>
+<option value="wood">Timber resonator</option>
+<option value="stone">Mineral panel</option>
+<option value="composite">Composite acoustic panel</option>
+</select>
+</div>
+
+<div class="section">
+<h2>PLAY</h2>
+<div class="row">
+<button id="sound">ENABLE SOUND</button>
+<button id="auto">AUTO STEP</button>
+</div>
+<p class="note">Click a floor plate or press SPACE. In section view the concealed transmission system becomes visible.</p>
+<p class="note"><b>3D · VR:</b> walk into the room at 1:1. Drag to look, W/S walk, A/D turn; walk onto a plate or click it to play. On Quest 3 (Quest Browser, HTTPS link) press ENTER VR: pinch thumb + index to walk, thumb + ring to turn left, thumb + pinky to turn right; step on the plates or touch them with your hand; the panel at your left hip toggles auto step, wall material, the hidden system and a 1:70 model.</p>
+</div>
+
+<div class="section">
+<h2>LIVE SYSTEM</h2>
+<div class="readout"><span>Active plate</span><b id="activeRead">—</b></div>
+<div class="readout"><span>Energy to wall</span><b id="energyRead">0%</b></div>
+<div class="readout"><span>Panel response</span><b id="panelRead">0%</b></div>
+<div class="readout"><span>Acoustic character</span><b id="toneRead">—</b></div>
+</div>
+
+<div class="section">
+<div class="note"><b>Human Step → Flexible Floor → Underfloor Transmission → Vibrating Wall → Sound / Vibration → Human</b><br><br>The floor is not merely a surface; it is the instrument.</div>
+</div>
+</aside>
+
+<main id="stage">
+<canvas id="c"></canvas>
+<div id="topbar"><div class="badge" id="viewTitle">INTERIOR / PLAYABLE SPACE</div><div class="badge">1 : 1 HUMAN SCALE</div></div>
+<div id="hint">STEP ON A PLATE · WATCH THE WALL RESPOND</div>
+<button id="enable" class="active">SOUND OFF / ENABLE</button>
+</main>
+</div>
+
+<script>
+const canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
+let W=0,H=0,dpr=1,view='interior',active=-1,auto=false,autoTimer=null;
+let soundOn=false,audio=null,master=null,wallPulse=0,energyPulse=0,panelVibe=0,lastStep=0;
+
+const $=id=>document.getElementById(id);
+const controls={
+ pressure:$('pressure'),freq:$('freq'),trans:$('trans'),flex:$('flex'),
+ wall:$('wall'),reflect:$('reflect'),material:$('material')
+};
+const pads=[
+ {x:.19,y:.78,f:185},{x:.35,y:.68,f:220},{x:.50,y:.76,f:255},
+ {x:.66,y:.66,f:295},{x:.80,y:.76,f:340}
+];
+
+function resize(){
+ dpr=Math.min(2,devicePixelRatio||1); W=canvas.clientWidth; H=canvas.clientHeight;
+ canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+addEventListener('resize',resize); resize();
+
+function val(k){return +controls[k].value/100}
+function mat(){return controls.material.value}
+function lerp(a,b,t){return a+(b-a)*t}
+function roundRect(x,y,w,h,r,fill,stroke){
+ ctx.beginPath();ctx.roundRect(x,y,w,h,r);
+ if(fill){ctx.fillStyle=fill;ctx.fill()}
+ if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}
+}
+function shadow(fn,blur=18,alpha=.28){
+ ctx.save();ctx.shadowColor='rgba(0,0,0,'+alpha+')';ctx.shadowBlur=blur;fn();ctx.restore();
+}
+function line(x1,y1,x2,y2,w,col){
+ ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineWidth=w;ctx.strokeStyle=col;ctx.stroke();
+}
+function text(t,x,y,size,col,align='left'){
+ ctx.font=size+'px Arial';ctx.fillStyle=col;ctx.textAlign=align;ctx.fillText(t,x,y);
+}
+
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ if(view==='interior') drawInterior();
+ else if(view==='section') drawSection();
+ else drawDetail();
+ requestAnimationFrame(draw);
+}
+
+function drawInterior(){
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1b2024');g.addColorStop(.52,'#34383a');g.addColorStop(1,'#111417');
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+
+ // ceiling / upper light
+ ctx.fillStyle='rgba(225,218,199,.045)';ctx.fillRect(0,65,W,H*.16);
+ const vanX=W*.52, horizon=H*.36;
+ // rear wall
+ ctx.beginPath();ctx.moveTo(W*.12,horizon);ctx.lineTo(W*.91,horizon);ctx.lineTo(W*.98,H*.80);ctx.lineTo(W*.04,H*.80);ctx.closePath();
+ const wallG=ctx.createLinearGradient(0,horizon,0,H*.8);wallG.addColorStop(0,'#777b7b');wallG.addColorStop(.45,'#555a5b');wallG.addColorStop(1,'#343839');ctx.fillStyle=wallG;ctx.fill();
+ // side walls
+ ctx.fillStyle='#24292b';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(W*.12,horizon);ctx.lineTo(W*.04,H*.8);ctx.lineTo(0,H*.86);ctx.fill();
+ ctx.fillStyle='#252a2c';ctx.beginPath();ctx.moveTo(W,0);ctx.lineTo(W*.91,horizon);ctx.lineTo(W*.98,H*.8);ctx.lineTo(W,H*.87);ctx.fill();
+
+ // ceiling slats
+ for(let i=0;i<18;i++){
+   const x=i*W/17;
+   line(x,65,x+(vanX-x)*.12,horizon,1,'rgba(210,213,210,.08)');
+ }
+ // wall panels with thickness, seams and perforations
+ const panelTop=horizon+8,panelBottom=H*.79,n=7;
+ for(let i=0;i<n;i++){
+   const x1=lerp(W*.15,W*.88,i/n), x2=lerp(W*.15,W*.88,(i+1)/n)-4;
+   const yy1=panelTop+Math.abs(x1-vanX)*.025, yy2=panelTop+Math.abs(x2-vanX)*.025;
+   const gg=ctx.createLinearGradient(x1,yy1,x2,panelBottom);
+   gg.addColorStop(0,'#bfc2c0');gg.addColorStop(.35,'#7f8381');gg.addColorStop(.75,'#9da19e');gg.addColorStop(1,'#555a59');
+   shadow(()=>{ctx.beginPath();ctx.moveTo(x1,yy1);ctx.lineTo(x2,yy2);ctx.lineTo(x2,panelBottom);ctx.lineTo(x1,panelBottom);ctx.closePath();ctx.fillStyle=gg;ctx.fill()},12,.38);
+   ctx.strokeStyle='rgba(20,23,24,.42)';ctx.lineWidth=2;ctx.stroke();
+   // perforations
+   for(let r=0;r<6;r++) for(let c=0;c<10;c++){
+     const px=lerp(x1+8,x2-8,c/9), py=lerp(yy1+20,panelBottom-18,r/5);
+     ctx.fillStyle='rgba(28,31,31,.26)';ctx.beginPath();ctx.ellipse(px,py,1.5,2.2,0,0,Math.PI*2);ctx.fill();
+   }
+ }
+ // hidden floor plane
+ const floorG=ctx.createLinearGradient(0,H*.79,0,H);floorG.addColorStop(0,'#6a6054');floorG.addColorStop(1,'#252321');
+ ctx.beginPath();ctx.moveTo(W*.04,H*.8);ctx.lineTo(W*.98,H*.8);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fillStyle=floorG;ctx.fill();
+ // floor modules in perspective
+ for(let r=0;r<5;r++){
+   const yy1=H*.81+r*(H*.19/5), yy2=H*.81+(r+1)*(H*.19/5);
+   const left1=lerp(W*.05,0,r/5), right1=lerp(W*.97,W,r/5);
+   const left2=lerp(W*.05,0,(r+1)/5), right2=lerp(W*.97,W,(r+1)/5);
+   for(let c=0;c<9;c++){
+     const xa=lerp(left1,right1,c/9), xb=lerp(left1,right1,(c+1)/9)-2;
+     const xc=lerp(left2,right2,c/9), xd=lerp(left2,right2,(c+1)/9)-2;
+     ctx.fillStyle=(r+c)%2?'#6d6256':'#75695b';
+     ctx.beginPath();ctx.moveTo(xa,yy1);ctx.lineTo(xb,yy1);ctx.lineTo(xd,yy2);ctx.lineTo(xc,yy2);ctx.closePath();ctx.fill();
+     ctx.strokeStyle='rgba(20,18,16,.35)';ctx.stroke();
+   }
+ }
+ // pads
+ pads.forEach((p,i)=>drawPadInterior(p,i));
+ drawHuman();
+ drawWallResponse();
+}
+
+function drawPadInterior(p,i){
+ const x=W*p.x,y=H*p.y;
+ const press=(active===i)?Math.min(1,(performance.now()-lastStep)/120):0;
+ const depressed=active===i ? 7*(1-press) : 0;
+ ctx.save();ctx.translate(0,depressed);
+ const rad=Math.min(W,H)*.034;
+ shadow(()=>{ctx.beginPath();ctx.ellipse(x,y+rad*.9,rad*1.6,rad*.58,0,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,.38)';ctx.fill()},12,.5);
+ const pg=ctx.createLinearGradient(x-rad,y-rad,x+rad,y+rad);
+ pg.addColorStop(0,'#c7b08a');pg.addColorStop(.4,'#8b7351');pg.addColorStop(1,'#3f3529');
+ ctx.beginPath();ctx.ellipse(x,y,rad*1.55,rad*.62,0,0,Math.PI*2);ctx.fillStyle=pg;ctx.fill();
+ ctx.strokeStyle='#d9bd8d';ctx.lineWidth=1.2;ctx.stroke();
+ ctx.beginPath();ctx.ellipse(x,y-2,rad*1.22,rad*.45,0,0,Math.PI*2);ctx.fillStyle='rgba(210,188,149,.22)';ctx.fill();
+ ctx.restore();
+}
+
+function drawHuman(){
+ const hx=W*.47, hy=H*.72, s=Math.min(W,H)/650;
+ ctx.save();ctx.translate(hx,hy);
+ // shadow
+ ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(0,58*s,42*s,11*s,0,0,Math.PI*2);ctx.fill();
+ // legs
+ ctx.strokeStyle='#202326';ctx.lineWidth=11*s;ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(-5,5*s);ctx.lineTo(-18,50*s);ctx.moveTo(4,5*s);ctx.lineTo(18,49*s);ctx.stroke();
+ // torso
+ const body=ctx.createLinearGradient(-20,-45,20,12);body.addColorStop(0,'#4e5559');body.addColorStop(1,'#222629');
+ roundRect(-19*s,-48*s,38*s,57*s,9*s,body);
+ // arms
+ ctx.lineWidth=8*s;ctx.beginPath();ctx.moveTo(-16,-36*s);ctx.lineTo(-34,-4*s);ctx.moveTo(16,-36*s);ctx.lineTo(32,-6*s);ctx.stroke();
+ // head
+ const hg=ctx.createRadialGradient(-5,-70*s,2*s,0,-70*s,14*s);hg.addColorStop(0,'#d5b59a');hg.addColorStop(1,'#8f6e5b');
+ ctx.fillStyle=hg;ctx.beginPath();ctx.arc(0,-67*s,14*s,0,Math.PI*2);ctx.fill();
+ // hair
+ ctx.fillStyle='#252321';ctx.beginPath();ctx.arc(-2,-72*s,13*s,Math.PI,Math.PI*2);ctx.fill();
+ ctx.restore();
+}
+
+function drawWallResponse(){
+ const intensity=Math.min(1,wallPulse/100);
+ if(intensity<.01)return;
+ const cx=W*.52, base=H*.53;
+ ctx.save();
+ ctx.globalAlpha=.18*intensity;
+ for(let k=1;k<5;k++){
+   ctx.beginPath();ctx.ellipse(cx,base,35*k,18*k,0,0,Math.PI*2);
+   ctx.strokeStyle='#e2c28b';ctx.lineWidth=1.5;ctx.stroke();
+ }
+ ctx.globalAlpha=.12*intensity;
+ ctx.fillStyle='#e5c68f';ctx.fillRect(cx-7,base-120,cx+7-(cx-7),240);
+ ctx.restore();
+ // panel micro-vibration
+ if(intensity>.03){
+   ctx.fillStyle='rgba(220,191,143,'+(0.06*intensity)+')';
+   ctx.fillRect(W*.48,H*.37, W*.08, H*.4);
+ }
+}
+
+function drawSection(){
+ const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#d9d5cd');bg.addColorStop(1,'#9e9a92');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ // section cut room
+ const floorY=H*.64, wallX=W*.70;
+ ctx.fillStyle='#b8b2a8';ctx.fillRect(W*.05,floorY, W*.86,H-floorY);
+ // wall build-up
+ ctx.fillStyle='#d3d0c8';ctx.fillRect(wallX,H*.18, W*.14,H*.55);
+ ctx.fillStyle='#7d8281';ctx.fillRect(wallX-9,H*.18,9,H*.55);
+ // aluminum panels
+ for(let i=0;i<5;i++){
+   const x=wallX+12+i*W*.025;
+   const wiggle=(active>=0?Math.sin(performance.now()/55+i)*panelVibe*.8:0);
+   ctx.fillStyle='#a8aca9';ctx.fillRect(x+wiggle,H*.22,W*.018,H*.43);
+   ctx.strokeStyle='#5e6361';ctx.strokeRect(x+wiggle,H*.22,W*.018,H*.43);
+   for(let r=0;r<11;r++){ctx.fillStyle='rgba(30,34,33,.25)';ctx.beginPath();ctx.arc(x+W*.009+wiggle,H*.24+r*H*.038,1.2,0,Math.PI*2);ctx.fill()}
+ }
+ // floor plates in section
+ const plateTop=floorY-25;
+ for(let i=0;i<6;i++){
+   const x=W*.10+i*W*.085;
+   const dep=(active===i?8:0);
+   ctx.save();ctx.translate(0,dep);
+   shadow(()=>{ctx.fillStyle='#8e795b';ctx.fillRect(x,plateTop,W*.072,25)},10,.35);
+   ctx.fillStyle='#c1a47a';ctx.fillRect(x,plateTop,W*.072,8);
+   ctx.fillStyle='#665644';ctx.fillRect(x,plateTop+8,W*.072,17);
+   ctx.strokeStyle='#3c3934';ctx.strokeRect(x,plateTop,W*.072,25);
+   ctx.restore();
+   // spring/support
+   const sx=x+W*.036;
+   ctx.strokeStyle='#55514a';ctx.lineWidth=2;
+   for(let z=0;z<5;z++){
+     const yy=plateTop+27+z*6;
+     ctx.beginPath();ctx.moveTo(sx-7,yy);ctx.lineTo(sx+7,yy+5);ctx.lineTo(sx-7,yy+10);ctx.stroke();
+   }
+ }
+ // transmission channels
+ ctx.strokeStyle='#4a4135';ctx.lineWidth=7;
+ ctx.beginPath();ctx.moveTo(W*.13,floorY+55);ctx.lineTo(W*.68,floorY+55);ctx.lineTo(W*.70,H*.48);ctx.stroke();
+ ctx.strokeStyle='#b58b4d';ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(W*.13,floorY+55);ctx.lineTo(W*.68,floorY+55);ctx.lineTo(W*.70,H*.48);ctx.stroke();
+ // energy pulse
+ const pp=(energyPulse%100)/100, ex=lerp(W*.13,W*.68,pp);
+ ctx.fillStyle='#e6c17e';ctx.beginPath();ctx.arc(ex,floorY+55,7,0,Math.PI*2);ctx.fill();
+ // mechanism
+ ctx.fillStyle='#4a4d4c';ctx.fillRect(wallX-55,H*.43,55,42);
+ ctx.fillStyle='#b38a4f';ctx.fillRect(wallX-24,H*.47,24,7);
+ ctx.strokeStyle='#303331';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(wallX-25,H*.475);ctx.lineTo(wallX+8,H*.475);ctx.stroke();
+ // labels
+ text('PRESSURE PLATE',W*.10,H*.86,11,'#3d3a36');
+ text('CONCEALED TRANSMISSION LINE',W*.33,H*.78,11,'#3d3a36');
+ text('MECHANICAL ACTUATOR',W*.61,H*.39,11,'#3d3a36');
+ text('VIBRATING ALUMINIUM RESONATOR',wallX+W*.15,H*.28,11,'#3d3a36');
+ drawSectionPerson();
+}
+
+function drawSectionPerson(){
+ const x=W*.25,y=H*.55,s=Math.min(W,H)/650;
+ ctx.strokeStyle='#303337';ctx.lineWidth=9*s;ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(x,y-42);ctx.lineTo(x,y+10);ctx.moveTo(x,y+8);ctx.lineTo(x-17,y+48);ctx.moveTo(x,y+8);ctx.lineTo(x+18,y+48);ctx.moveTo(x-14,y-28);ctx.lineTo(x-32,y);ctx.moveTo(x+14,y-28);ctx.lineTo(x+31,y);ctx.stroke();
+ ctx.fillStyle='#9a7a61';ctx.beginPath();ctx.arc(x,y-57,14,0,Math.PI*2);ctx.fill();
+}
+
+function drawDetail(){
+ ctx.fillStyle='#171a1c';ctx.fillRect(0,0,W,H);
+ const cx=W*.52,cy=H*.5;
+ // exploded assembly
+ shadow(()=>{ctx.fillStyle='#3c4143';ctx.fillRect(cx-270,cy+90,540,22)},18,.5);
+ // plate
+ const dep=active>=0?Math.sin(performance.now()/45)*panelVibe*.7:0;
+ ctx.save();ctx.translate(0,dep);
+ const pg=ctx.createLinearGradient(cx-240,cy-120,cx+240,cy);pg.addColorStop(0,'#d2d4d0');pg.addColorStop(.4,'#858a88');pg.addColorStop(1,'#4e5352');
+ ctx.fillStyle=pg;ctx.fillRect(cx-240,cy-110,480,40);ctx.strokeStyle='#c9ccca';ctx.strokeRect(cx-240,cy-110,480,40);
+ ctx.restore();
+ // linkage
+ ctx.strokeStyle='#b48a4f';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(cx-20,cy-70);ctx.lineTo(cx-20,cy+55);ctx.lineTo(cx+210,cy+55);ctx.stroke();
+ ctx.fillStyle='#252a2c';ctx.fillRect(cx-52,cy-35,64,42);
+ ctx.fillStyle='#b88e51';ctx.fillRect(cx+170,cy+37,80,36);
+ // resonator
+ ctx.fillStyle='#aeb2af';ctx.fillRect(cx+250,cy-140,50,260);ctx.strokeStyle='#d5d8d5';ctx.strokeRect(cx+250,cy-140,50,260);
+ for(let i=0;i<12;i++){ctx.fillStyle='rgba(25,28,28,.28)';ctx.beginPath();ctx.arc(cx+275,cy-115+i*20,2,0,Math.PI*2);ctx.fill()}
+ // wave
+ const inten=Math.min(1,wallPulse/100);
+ for(let i=1;i<6;i++){ctx.beginPath();ctx.arc(cx+300,cy,35*i, -Math.PI/2,Math.PI/2);ctx.strokeStyle='rgba(210,175,113,'+(0.18*inten)+')';ctx.lineWidth=2;ctx.stroke()}
+ text('FLOOR PLATE',cx-240,cy-130,12,'#aab0b4');
+ text('MECHANICAL LINKAGE',cx-70,cy+100,12,'#aab0b4');
+ text('ACTUATOR',cx+150,cy+100,12,'#aab0b4');
+ text('ALUMINIUM RESONATOR',cx+210,cy-160,12,'#aab0b4');
+ text('SECTION / MECHANISM DETAIL',30,60,12,'#e0c28e');
+}
+
+function updateUI(){
+ $('pressureVal').textContent=controls.pressure.value+'%';
+ $('freqVal').textContent=(+controls.freq.value/10).toFixed(1)+' Hz';
+ $('transVal').textContent=controls.trans.value+'%';
+ $('flexVal').textContent=controls.flex.value+'%';
+ $('wallVal').textContent=controls.wall.value+'%';
+ $('reflectVal').textContent=controls.reflect.value+'%';
+ $('activeRead').textContent=active<0?'—':'PLATE '+(active+1);
+ $('energyRead').textContent=Math.round(energyPulse)+'%';
+ $('panelRead').textContent=Math.round(wallPulse)+'%';
+ $('toneRead').textContent=mat()==='metal'?'bright / metallic':mat()==='wood'?'warm / woody':mat()==='stone'?'dry / mineral':'balanced / composite';
+}
+Object.values(controls).forEach(c=>c.addEventListener('input',updateUI));
+controls.material.addEventListener('change',updateUI);
+
+function initAudio(){
+ if(audio)return;
+ audio=new (window.AudioContext||window.webkitAudioContext)();
+ master=audio.createGain();master.gain.value=.8;master.connect(audio.destination);
+ const o=audio.createOscillator(),g=audio.createGain();
+ o.type='sine';o.frequency.value=440;g.gain.setValueAtTime(.0001,audio.currentTime);
+ g.gain.exponentialRampToValueAtTime(.12,audio.currentTime+.03);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.5);
+ o.connect(g);g.connect(master);o.start();o.stop(audio.currentTime+.55);
+ soundOn=true;$('sound').textContent='SOUND ENABLED';$('enable').textContent='SOUND ON';
+}
+function tone(freq,dur,energy){
+ if(!soundOn||!audio)return;
+ const now=audio.currentTime, m=mat(), osc=audio.createOscillator(),g=audio.createGain();
+ osc.type=m==='metal'?'triangle':m==='wood'?'sine':m==='stone'?'square':'sawtooth';
+ osc.frequency.setValueAtTime(freq,now);
+ osc.frequency.exponentialRampToValueAtTime(Math.max(55,freq*(.74+val('wall')*.16)),now+dur);
+ g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(.16*energy,now+.012);
+ g.gain.exponentialRampToValueAtTime(.0001,now+dur);
+ osc.connect(g);g.connect(master);osc.start(now);osc.stop(now+dur+.03);
+ const imp=audio.createOscillator(),ig=audio.createGain();
+ imp.type='square';imp.frequency.value=70+energy*50;ig.gain.setValueAtTime(.0001,now);ig.gain.exponentialRampToValueAtTime(.07*energy,now+.006);ig.gain.exponentialRampToValueAtTime(.0001,now+.08);
+ imp.connect(ig);ig.connect(master);imp.start(now);imp.stop(now+.09);
+}
+function step(i,fromAuto=false){
+ if(i<0||i>=pads.length)return;
+ active=i;lastStep=performance.now();
+ const p=val('pressure'),t=val('trans'),w=val('wall'),flex=val('flex'),q=val('reflect');
+ const mf={metal:1.25,wood:.82,stone:.62,composite:1}[mat()];
+ const e=Math.max(.03,Math.min(1,p*t*w*1.75));
+ energyPulse=e*100;wallPulse=Math.min(100,e*100*(.65+w*.5));panelVibe=wallPulse/10;
+ tone(pads[i].f*(.75+p*.8+flex*.18)*mf,.34+.38*w,e*(fromAuto?.82:1));
+ updateUI();
+}
+canvas.addEventListener('click',e=>{
+ const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/W,y=(e.clientY-r.top)/H;
+ if(view==='interior'){
+   let best=-1,bd=.08;
+   pads.forEach((p,i)=>{const d=Math.hypot(x-p.x,y-p.y);if(d<bd){bd=d;best=i}});
+   if(best>=0)step(best);
+ }
+});
+addEventListener('keydown',e=>{
+ if(e.code==='Space'){e.preventDefault();step((active+1)%pads.length)}
+});
+$('sound').onclick=initAudio;$('enable').onclick=initAudio;
+$('auto').onclick=()=>{
+ auto=!auto;$('auto').classList.toggle('active',auto);$('auto').textContent=auto?'AUTO STEP ON':'AUTO STEP';
+ if(auto){let i=0;clearInterval(autoTimer);autoTimer=setInterval(()=>step(i++%pads.length,true),1000/(+controls.freq.value/10))}
+ else clearInterval(autoTimer);
+};
+$('vInterior').onclick=()=>setView('interior');
+$('vSection').onclick=()=>setView('section');
+$('vDetail').onclick=()=>setView('detail');
+function setView(v){
+ view=v;
+ [$('vInterior'),$('vSection'),$('vDetail')].forEach(b=>b.classList.remove('active'));
+ $(v==='interior'?'vInterior':v==='section'?'vSection':'vDetail').classList.add('active');
+ $('viewTitle').textContent=v==='interior'?'INTERIOR / PLAYABLE SPACE':v==='section'?'SECTION / HIDDEN TRANSMISSION':'MECHANISM / ASSEMBLY DETAIL';
+}
+updateUI();draw();
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from "three";
+/* ================= RESONANCE ROOM · 3D walk-in + Quest 3 (WebXR) =================
+   The room of the drawings, built at 1:1 (assumed size 8.4 × 6.0 × 3.6 m): five pressure plates in the floor,
+   a hidden transmission line under the floor, an actuator at the foot of the wall and seven resonator panels.
+   Step onto a plate (walk over it, click it, touch it with a hand or controller, or press SPACE) → the same
+   step() of the 2D instrument fires: tone + energy to the wall; here you also see the plate sink, the pulse
+   travel under the floor and the panels vibrate.
+   Navigation (same as the other workshop projects):
+   desktop · drag to look · W/S walk · A/D turn · Shift faster
+   hands   · thumb–index pinch = walk where you look · thumb–ring = turn left · thumb–pinky = turn right (0.22 / 0.32 of hand size)
+   controllers · trigger = walk · left stick = move · right stick = turn · A = auto step · B = hidden system · Y = 1:70 model
+   poke panel at your left hip: AUTO STEP · MATERIAL · HIDDEN SYSTEM · 1:70 MODEL                                        */
+const $=id=>document.getElementById(id);
+const RW=8.4,RD=6.0,RH=3.6,WZ=-RD/2,PLATE_R=.5;
+const PADS=[[-2.6,.7],[-1.3,-.5],[0,.5],[1.3,-.7],[2.6,.5]];// plan positions (x, z), following the interior drawing
+const MATC={metal:{c:0xc4c8c5,m:.4,r:.38},wood:{c:0xa07448,m:0,r:.6},stone:{c:0x918d85,m:0,r:.9},composite:{c:0x6f7b7e,m:.2,r:.5}};
+let on3d=false,renderer,scene,camera,dolly,world,clock,started=false;
+const btn3d=document.createElement("button");btn3d.id="v3d";btn3d.textContent="3D · VR";document.querySelector("#vInterior").parentNode.appendChild(btn3d);
+const wrap=document.createElement("div");wrap.id="w3d";wrap.style.cssText="position:absolute;inset:0;display:none";$("stage").appendChild(wrap);
+const ui=document.createElement("div");ui.style.cssText="position:absolute;left:20px;bottom:56px;display:flex;gap:7px;flex-wrap:wrap;z-index:3";
+ui.innerHTML='<button id="bVR">ENTER VR · QUEST 3</button><button id="bHid">SHOW HIDDEN SYSTEM</button><button id="bMaq">MODEL 1:70</button><button id="bHome">RESET POSITION</button>';wrap.appendChild(ui);
+const dbg=document.createElement("div");dbg.className="badge";dbg.style.cssText="position:absolute;right:20px;top:56px;max-width:300px;font-size:10px;line-height:1.5;letter-spacing:.06em;z-index:3";wrap.appendChild(dbg);
+function show3d(v){on3d=v;wrap.style.display=v?"block":"none";$("c").style.display=v?"none":"block";btn3d.classList.toggle("active",v);
+ if(v){["vInterior","vSection","vDetail"].forEach(i=>$(i).classList.remove("active"));$("viewTitle").textContent="3D / WALK-IN · QUEST 3";$("hint").textContent="DRAG TO LOOK · W/S WALK · A/D TURN · WALK ONTO A PLATE OR CLICK IT";if(!started)init();onResize()}
+ else $("hint").textContent="STEP ON A PLATE · WATCH THE WALL RESPOND"}
+btn3d.onclick=()=>{show3d(true);try{initAudio()}catch(_){}};
+["vInterior","vSection","vDetail"].forEach(i=>$(i).addEventListener("click",()=>show3d(false)));
+/* ---------- textures ---------- */
+function tex(w,h,draw,rep){const c=document.createElement("canvas");c.width=w;c.height=h;draw(c.getContext("2d"),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...rep)}t.anisotropy=4;return t}
+const floorTex=()=>tex(512,512,(x,w,h)=>{for(let r=0;r<4;r++)for(let c=0;c<4;c++){x.fillStyle=(r+c)%2?"#6d6256":"#75695b";x.fillRect(c*128,r*128,128,128);x.strokeStyle="rgba(20,18,16,.45)";x.lineWidth=3;x.strokeRect(c*128+1,r*128+1,126,126)}},[RW/3.6,RD/3.6]);
+const perfTex=()=>tex(256,640,(x,w,h)=>{const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,"#d6d8d6");g.addColorStop(.4,"#9da19e");g.addColorStop(1,"#7a7f7d");x.fillStyle=g;x.fillRect(0,0,w,h);x.fillStyle="rgba(28,31,31,.55)";for(let r=0;r<26;r++)for(let c=0;c<10;c++){x.beginPath();x.ellipse(14+c*25,16+r*24.4,3.2,4.2,0,0,7);x.fill()}});
+const plateTex=()=>tex(256,256,(x,w,h)=>{const g=x.createRadialGradient(100,90,10,128,128,128);g.addColorStop(0,"#d8c196");g.addColorStop(.55,"#8b7351");g.addColorStop(1,"#4a3d2e");x.fillStyle=g;x.fillRect(0,0,w,h);x.strokeStyle="rgba(217,189,141,.9)";x.lineWidth=6;x.beginPath();x.arc(128,128,120,0,7);x.stroke();x.lineWidth=2;x.beginPath();x.arc(128,128,92,0,7);x.stroke()});
+/* ---------- scene ---------- */
+let floorMat,panels=[],plates=[],hidden,pulses=[],rings=[],panelMat,maq=false,showHid=false,home;
+function init(){started=true;renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.xr.enabled=true;wrap.prepend(renderer.domElement);renderer.domElement.style.cssText="display:block;width:100%;height:100%";
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x0d0f11);camera=new THREE.PerspectiveCamera(70,1,.03,200);dolly=new THREE.Group();dolly.add(camera);scene.add(dolly);world=new THREE.Group();scene.add(world);clock=new THREE.Clock();
+ home=()=>{dolly.position.set(0,0,2.4);dolly.rotation.set(0,0,0);camera.position.set(0,1.6,0);yaw=0;pitch=-.08;applyLook()};
+ scene.add(new THREE.HemisphereLight(0xe8e2d6,0x3a3530,1.7));scene.add(new THREE.AmbientLight(0xffffff,.25));
+ [[-2.4,0],[2.4,0],[0,-1.6]].forEach(([x,z])=>{const s=new THREE.SpotLight(0xffe8c8,26,12,.9,.6,1.4);s.position.set(x,RH-.1,z+.6);s.target.position.set(x,0,z-.6);s.castShadow=true;s.shadow.mapSize.set(1024,1024);world.add(s,s.target)});
+ // shell: floor, walls, ceiling slats
+ floorMat=new THREE.MeshStandardMaterial({map:floorTex(),roughness:.85,transparent:true});const fl=new THREE.Mesh(new THREE.PlaneGeometry(RW,RD),floorMat);fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;world.add(fl);
+ const wallM=new THREE.MeshStandardMaterial({color:0x5a5e5f,roughness:.9}),sideM=new THREE.MeshStandardMaterial({color:0x2b3032,roughness:.9});
+ const box=(w,h,d,m,x,y,z)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.receiveShadow=true;b.castShadow=true;world.add(b);return b};
+ box(RW,RH,.2,wallM,0,RH/2,WZ-.1);box(.2,RH,RD,sideM,-RW/2-.1,RH/2,0);box(.2,RH,RD,sideM,RW/2+.1,RH/2,0);box(RW,RH,.2,sideM,0,RH/2,RD/2+.1).material=new THREE.MeshStandardMaterial({color:0x22272a,roughness:.9});
+ box(RW+.4,.2,RD+.4,new THREE.MeshStandardMaterial({color:0x1d2124}),0,RH+.1,0);for(let i=0;i<18;i++)box(.06,.12,RD,new THREE.MeshStandardMaterial({color:0xcfd2cf,roughness:.6}),-RW/2+.3+i*(RW-.6)/17,RH-.08,0);
+ // resonator wall: seven perforated panels in front of the back wall
+ panelMat=new THREE.MeshStandardMaterial({map:perfTex(),metalness:.4,roughness:.38,color:0xffffff,emissive:0xe2c28b,emissiveIntensity:0});
+ const n=7,pw=(RW-1.2)/n;for(let i=0;i<n;i++){const p=new THREE.Mesh(new THREE.BoxGeometry(pw-.06,2.7,.04),panelMat);p.position.set(-RW/2+.6+pw*(i+.5),.35+1.35,WZ+.16);p.castShadow=true;p.receiveShadow=true;p.userData.z0=p.position.z;world.add(p);panels.push(p);
+  [[.6],[2.1]].forEach(([y])=>box(.03,.03,.12,new THREE.MeshStandardMaterial({color:0x444}),p.position.x,.35+y,WZ+.08))}
+ // pressure plates (sit flush in the floor)
+ const pm=new THREE.MeshStandardMaterial({map:plateTex(),roughness:.45,metalness:.35});PADS.forEach(([x,z],i)=>{const g=new THREE.Group();g.position.set(x,0,z);const top=new THREE.Mesh(new THREE.CylinderGeometry(PLATE_R,PLATE_R,.04,48),pm.clone());top.position.y=.02;top.receiveShadow=true;g.add(top);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(PLATE_R+.01,.012,8,64),new THREE.MeshStandardMaterial({color:0xd9bd8d,metalness:.6,roughness:.3}));rim.rotation.x=Math.PI/2;rim.position.y=.035;g.add(rim);world.add(g);plates.push({g,top,i,x,z,dip:0,inside:false})});
+ // hidden system (under the floor): springs, transmission line, actuator, linkage
+ hidden=new THREE.Group();world.add(hidden);const line=new THREE.MeshStandardMaterial({color:0xb58b4d,metalness:.6,roughness:.35}),dark=new THREE.MeshStandardMaterial({color:0x4a4d4c,roughness:.6});
+ const tube=(a,b,r,m)=>{const d=new THREE.Vector3().subVectors(b,a);const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),10),m);c.position.copy(a).addScaledVector(d,.5);c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());hidden.add(c);return c};
+ const Y=-.35,mainZ=WZ+.55;PADS.forEach(([x,z])=>{const pts=[];for(let k=0;k<=60;k++){const t=k/60;pts.push(new THREE.Vector3(x+.09*Math.cos(t*Math.PI*10),-.02-.28*t,z+.09*Math.sin(t*Math.PI*10)))}hidden.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),120,.008,6),dark));
+  tube(new THREE.Vector3(x,Y+.03,z),new THREE.Vector3(x,Y+.03,mainZ),.025,line)});
+ tube(new THREE.Vector3(PADS[0][0]-.3,Y+.03,mainZ),new THREE.Vector3(PADS[4][0]+.3,Y+.03,mainZ),.035,line);tube(new THREE.Vector3(0,Y+.03,mainZ),new THREE.Vector3(0,Y+.03,WZ+.25),.035,line);
+ const act=new THREE.Mesh(new THREE.BoxGeometry(.6,.42,.35),dark);act.position.set(0,.21,WZ+.25);hidden.add(act);tube(new THREE.Vector3(0,.4,WZ+.2),new THREE.Vector3(0,.4,WZ+.12),.03,line);
+ for(let i=0;i<n;i++)tube(new THREE.Vector3(0,.42,WZ+.12),new THREE.Vector3(panels[i].position.x,.45,WZ+.12),.012,line);
+ const sub=new THREE.Mesh(new THREE.BoxGeometry(RW,.02,RD),new THREE.MeshStandardMaterial({color:0x1b1d1f}));sub.position.y=Y-.02;hidden.add(sub);hidden.visible=false;
+ // a second person in the room for scale (1.75 m)
+ const fig=new THREE.Group(),fm=new THREE.MeshStandardMaterial({color:0x2a2e31,roughness:.8});const leg=new THREE.CylinderGeometry(.065,.06,.86,10);[-.1,.1].forEach(x=>{const l=new THREE.Mesh(leg,fm);l.position.set(x,.43,0);fig.add(l)});
+ const tor=new THREE.Mesh(new THREE.CylinderGeometry(.19,.16,.62,14),new THREE.MeshStandardMaterial({color:0x4e5559}));tor.position.y=1.17;fig.add(tor);const hd=new THREE.Mesh(new THREE.SphereGeometry(.11,18,14),new THREE.MeshStandardMaterial({color:0x9a7a61}));hd.position.y=1.62;fig.add(hd);
+ fig.position.set(-3.3,0,-1.4);fig.rotation.y=.6;fig.traverse(o=>o.castShadow=true);world.add(fig);
+ home();bindDesktop();bindXR();applyMaterial();controls.material.addEventListener("change",applyMaterial);addEventListener("resize",onResize);onResize();renderer.setAnimationLoop(loop)}
+function applyMaterial(){const m=MATC[mat()];panelMat.color.set(m.c);panelMat.metalness=m.m;panelMat.roughness=m.r;panelMat.needsUpdate=true;drawPanel()}
+function onResize(){if(!renderer)return;const w=$("stage").clientWidth,h=$("stage").clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+/* ---------- step response (uses the instrument's own step()) ---------- */
+let lastSeen=0;
+function trigger(i){step(i)}
+function respond(now,dt){if(lastStep!==lastSeen&&active>=0){lastSeen=lastStep;const p=plates[active];if(p){p.dip=1;pulses.push({i:active,t:0});}}
+ const age=(now-lastStep)/1000,w=val("wall"),env=lastStep?Math.exp(-age/(.35+.9*w)):0,amp=(wallPulse/100)*env;
+ plates.forEach(p=>{p.dip=Math.max(0,p.dip-dt*3.5);p.top.position.y=.02-.025*p.dip*val("flex");p.top.material.emissive.set(0xe6c17e);p.top.material.emissiveIntensity=.35*p.dip});
+ // energy pulse: plate → line → actuator → wall (0.55 s)
+ pulses=pulses.filter(q=>{q.t+=dt/.55;if(!q.m){q.m=new THREE.Mesh(new THREE.SphereGeometry(.06,16,12),new THREE.MeshBasicMaterial({color:0xffd27a}));world.add(q.m)}const[x,z]=PADS[q.i],Y=-.32,mz=WZ+.55;const t=q.t;let P;
+  if(t<.4)P=new THREE.Vector3(x,Y,z+(mz-z)*t/.4);else if(t<.75)P=new THREE.Vector3(x+(0-x)*(t-.4)/.35,Y,mz);else P=new THREE.Vector3(0,Y+(.4-Y)*(t-.75)/.25,mz+(WZ+.2-mz)*(t-.75)/.25);q.m.position.copy(P);q.m.visible=showHid||P.y>0;
+  if(t>=1){world.remove(q.m);q.m.geometry.dispose();rings.push({t:0});return false}return true});
+ // wall vibration + sound rings
+ const f=mat()==="metal"?17:mat()==="wood"?11:mat()==="stone"?6:9;panels.forEach((p,i)=>{p.position.z=p.userData.z0+.012*amp*Math.sin(now/1000*f*2*Math.PI+i*.9)});panelMat.emissiveIntensity=.45*amp;
+ rings=rings.filter(r=>{r.t+=dt/(1.2+val("reflect"));if(!r.m){r.m=new THREE.Mesh(new THREE.TorusGeometry(1,.012,6,96),new THREE.MeshBasicMaterial({color:0xe2c28b,transparent:true,opacity:.5,depthWrite:false}));r.m.position.set(0,1.7,WZ+.25);world.add(r.m)}
+  const s=.3+3.4*r.t;r.m.scale.set(s,s*.55,1);r.m.position.z=WZ+.25+r.t*2.2;r.m.material.opacity=.5*(1-r.t)*Math.max(.25,amp+.25);if(r.t>=1){world.remove(r.m);r.m.geometry.dispose();return false}return true})}
+/* ---------- desktop navigation ---------- */
+let yaw=0,pitch=0;const keys={};
+function applyLook(){camera.rotation.set(pitch,yaw,0,"YXZ")}
+function bindDesktop(){const el=renderer.domElement;let drag=null,moved=0;el.addEventListener("pointerdown",e=>{drag=[e.clientX,e.clientY];moved=0;el.setPointerCapture(e.pointerId)});
+ el.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];moved+=Math.abs(dx)+Math.abs(dy);drag=[e.clientX,e.clientY];yaw-=dx*.004;pitch=Math.max(-1.3,Math.min(1.3,pitch-dy*.004));applyLook()});
+ el.addEventListener("pointerup",e=>{drag=null;if(moved<5){const r=el.getBoundingClientRect(),ndc=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(ndc,camera);const hit=rc.intersectObjects(plates.map(p=>p.top))[0];if(hit){try{initAudio()}catch(_){}trigger(plates.find(p=>p.top===hit.object).i)}}});
+ addEventListener("keydown",e=>{if(!on3d)return;keys[e.code]=true;if(["KeyW","KeyS","KeyA","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code))e.preventDefault()});addEventListener("keyup",e=>keys[e.code]=false);
+ $("bHid").onclick=()=>setHidden(!showHid);$("bMaq").onclick=()=>setMaq(!maq);$("bHome").onclick=()=>{setMaq(false);home()};$("bVR").onclick=enterVR}
+function setHidden(v){showHid=v;hidden.visible=v;floorMat.opacity=v?.28:1;floorMat.depthWrite=!v;$("bHid").classList.toggle("active",v);drawPanel()}
+// 1:70 convention: the room shrinks to a model in front of you at table height; your head pose is never scaled
+function setMaq(v){maq=v;$("bMaq").classList.toggle("active",v);if(v){const p=new THREE.Vector3(),d=new THREE.Vector3();camera.getWorldPosition(p);camera.getWorldDirection(d);d.y=0;d.normalize();world.scale.setScalar(1/70);world.position.set(p.x+d.x*.55,.85,p.z+d.z*.55);world.rotation.y=dolly.rotation.y}else{world.scale.setScalar(1);world.position.set(0,0,0);world.rotation.y=0}drawPanel()}
+/* ---------- WebXR: gestures, controllers, poke panel ---------- */
+const PRESS=.22,RELEASE=.32,WALK=1.2,TURN=THREE.MathUtils.degToRad(40);const JN={wrist:"wrist",thumb:"thumb-tip",index:"index-finger-tip",ring:"ring-finger-tip",pinky:"pinky-finger-tip",midBase:"middle-finger-phalanx-proximal"};
+const xrSt=[{},{}];let hands=[],ctrls=[],ctrlWalk=[false,false],panel,pctx,ptex,pbtns=[],cool=0,autoOn=false,autoT=0;
+function gesture(st,pts){if(!pts){st.walk=st.right=st.left=false;return}const d=(a,b)=>a.distanceTo(b),size=Math.max(1e-4,d(pts.wrist,pts.midBase));const n={walk:d(pts.thumb,pts.index)/size,right:d(pts.thumb,pts.pinky)/size,left:d(pts.thumb,pts.ring)/size};
+ for(const k of["walk","right","left"]){if(st[k]){if(n[k]>RELEASE)st[k]=false}else if(n[k]<PRESS)st[k]=true}}
+function handPts(h){const j=h.joints;if(!j||!j.wrist)return null;const o={};for(const k in JN){const q=j[JN[k]];if(!q||!q.visible)return null;o[k]=new THREE.Vector3();q.getWorldPosition(o[k])}return o}
+const PB=[["AUTO STEP",()=>toggleAuto()],["MATERIAL",()=>{const o=[...controls.material.options].map(x=>x.value),i=o.indexOf(mat());controls.material.value=o[(i+1)%o.length];controls.material.dispatchEvent(new Event("change"))}],["HIDDEN",()=>setHidden(!showHid)],["1:70",()=>setMaq(!maq)]];
+function toggleAuto(){$("auto").click()}
+function drawPanel(hot=-1){if(!pctx)return;const x=pctx;x.fillStyle="rgba(14,16,18,.92)";x.fillRect(0,0,640,400);x.strokeStyle="#b68b4c";x.lineWidth=4;x.strokeRect(2,2,636,396);
+ x.fillStyle="#e9ecef";x.font="700 34px Arial";x.fillText("RESONANCE ROOM",22,50);x.font="22px Arial";x.fillStyle="#aeb5bc";x.fillText(`plate ${active<0?"—":active+1} · energy ${Math.round(energyPulse)}% · panel ${Math.round(wallPulse)}%`,22,88);
+ x.fillText(`wall: ${controls.material.options[controls.material.selectedIndex].text}`,22,120);x.fillStyle="#777f87";x.font="18px Arial";x.fillText("pinch index = walk · ring = left · pinky = right",22,152);
+ PB.forEach(([t],i)=>{const bx=14+i*156,by=190,on=(t==="AUTO STEP"&&auto)||(t==="HIDDEN"&&showHid)||(t==="1:70"&&maq);x.fillStyle=hot===i?"#d1a866":on?"#b68b4c":"#252a2f";x.fillRect(bx,by,144,190);x.strokeStyle="#4a5057";x.strokeRect(bx,by,144,190);x.fillStyle=hot===i||on?"#111":"#eef1f3";x.font="700 22px Arial";x.textAlign="center";x.fillText(t,bx+72,by+102);x.textAlign="left"});ptex.needsUpdate=true}
+function bindXR(){hands=[renderer.xr.getHand(0),renderer.xr.getHand(1)];hands.forEach(h=>dolly.add(h));
+ const tipM=new THREE.MeshBasicMaterial({color:0xd1a866});ctrls=[renderer.xr.getController(0),renderer.xr.getController(1)];ctrls.forEach((c,i)=>{dolly.add(c);const s=new THREE.Mesh(new THREE.SphereGeometry(.015,12,8),tipM);s.position.z=-.06;c.add(s);c.userData.tip=s;c.addEventListener("selectstart",()=>ctrlWalk[i]=true);c.addEventListener("selectend",()=>ctrlWalk[i]=false);c.addEventListener("connected",e=>c.userData.src=e.data)});
+ const cv=document.createElement("canvas");cv.width=640;cv.height=400;pctx=cv.getContext("2d");ptex=new THREE.CanvasTexture(cv);ptex.colorSpace=THREE.SRGBColorSpace;
+ panel=new THREE.Mesh(new THREE.PlaneGeometry(.4,.25),new THREE.MeshBasicMaterial({map:ptex,transparent:true}));panel.position.set(-.45,.95,-.34);panel.rotation.set(-.55,.55,0,"YXZ");dolly.add(panel);panel.visible=false;drawPanel();
+ // hand joint markers (Quest shows no hands in WebXR by itself)
+ hands.forEach(h=>{h.userData.dots=[];for(let k=0;k<25;k++){const d=new THREE.Mesh(new THREE.BoxGeometry(.012,.012,.012),new THREE.MeshBasicMaterial({color:0xeae3d8}));d.visible=false;dolly.add(d);h.userData.dots.push(d)}});
+ renderer.xr.addEventListener("sessionstart",()=>{panel.visible=true;$("bVR").textContent="EXIT VR";setMaq(false)});renderer.xr.addEventListener("sessionend",()=>{panel.visible=false;$("bVR").textContent="ENTER VR · QUEST 3";home()});
+ const set=ok=>{if(!ok){$("bVR").disabled=true;$("bVR").textContent="VR N/A (OPEN IN QUEST BROWSER, HTTPS)"}};if(!navigator.xr)set(false);else navigator.xr.isSessionSupported("immersive-vr").then(set).catch(()=>set(false))}
+async function enterVR(){const s=renderer.xr.getSession();if(s){s.end();return}try{initAudio()}catch(_){}try{const ses=await navigator.xr.requestSession("immersive-vr",{optionalFeatures:["local-floor","hand-tracking"]});renderer.xr.setReferenceSpaceType("local-floor");await renderer.xr.setSession(ses)}catch(e){dbg.textContent="VR could not start: "+e.message}}
+/* ---------- loop ---------- */
+const fwd=new THREE.Vector3(),cw=new THREE.Vector3(),tipW=new THREE.Vector3();let fps=60;
+function loop(){const dt=Math.min(.05,clock.getDelta()),now=performance.now(),xr=renderer.xr.isPresenting;fps=fps*.95+.05/Math.max(dt,1e-3);
+ let walk=0,turn=0,strafe=0;const tips=[];let handSeen=false;
+ if(xr){hands.forEach((h,i)=>{const p=handPts(h);gesture(xrSt[i],p);const dots=h.userData.dots;let k=0;if(h.joints)for(const n in h.joints){const j=h.joints[n];if(dots[k]){dots[k].visible=!!(j&&j.visible);if(j&&j.visible){j.getWorldPosition(tipW);dots[k].position.copy(dolly.worldToLocal(tipW.clone()))}}k++}if(p){handSeen=true;tips.push(p.index)}});
+  for(const st of xrSt){if(st.walk)walk=1;else if(st.right)turn=-1;else if(st.left)turn=1}
+  ctrls.forEach((c,i)=>{const src=c.userData.src;if(!src||src.hand)return;c.userData.tip.getWorldPosition(tipW);tips.push(tipW.clone());if(ctrlWalk[i])walk=1;const gp=src.gamepad;if(!gp)return;const ax=gp.axes,b=gp.buttons;
+   if(src.handedness==="left"){if(Math.abs(ax[3]||0)>.2)walk=-(ax[3]);if(Math.abs(ax[2]||0)>.2)strafe=ax[2]}else if(Math.abs(ax[2]||0)>.2)turn=-(ax[2]);
+   c.userData.btn=c.userData.btn||{};const fire=(k,on,fn)=>{if(on&&!c.userData.btn[k])fn();c.userData.btn[k]=on};if(src.handedness==="right"){fire("A",b[4]&&b[4].pressed,toggleAuto);fire("B",b[5]&&b[5].pressed,()=>setHidden(!showHid))}else fire("Y",b[5]&&b[5].pressed,()=>setMaq(!maq))})}
+ else{if(keys.KeyW||keys.ArrowUp)walk=1;if(keys.KeyS||keys.ArrowDown)walk=-1;if(keys.KeyA||keys.ArrowLeft)turn=1;if(keys.KeyD||keys.ArrowRight)turn=-1}
+ camera.getWorldDirection(fwd);fwd.y=0;if(fwd.lengthSq()>1e-6)fwd.normalize();const sp=WALK*(keys.ShiftLeft||keys.ShiftRight?2.2:1)*(maq?.35:1);
+ if(walk)dolly.position.addScaledVector(fwd,sp*dt*walk);if(strafe)dolly.position.add(new THREE.Vector3(-fwd.z,0,fwd.x).multiplyScalar(sp*dt*strafe));
+ if(turn){if(xr){camera.getWorldPosition(cw);dolly.position.sub(cw);dolly.position.applyAxisAngle(new THREE.Vector3(0,1,0),TURN*dt*turn);dolly.position.add(cw);dolly.rotation.y+=TURN*dt*turn}else{yaw+=TURN*dt*turn*1.4;applyLook()}}
+ if(!maq){dolly.position.x=Math.max(-RW/2-1,Math.min(RW/2+1,dolly.position.x));dolly.position.z=Math.max(-RD/2+.4,Math.min(RD/2+3,dolly.position.z))}
+ // plates: walking onto one plays it; a hand or controller touching it plays it too
+ camera.getWorldPosition(cw);const inv=new THREE.Matrix4().copy(world.matrixWorld).invert();const head=cw.clone().applyMatrix4(inv);
+ plates.forEach(p=>{let ins=!maq&&Math.hypot(head.x-p.x,head.z-p.z)<PLATE_R*.9;for(const t of tips){const q=t.clone().applyMatrix4(inv);if(Math.hypot(q.x-p.x,q.z-p.z)<PLATE_R&&q.y<.12)ins=true}if(ins&&!p.inside){try{initAudio()}catch(_){}trigger(p.i)}p.inside=ins});
+ // poke panel
+ cool-=dt;if(xr&&panel.visible){let hot=-1;panel.updateMatrixWorld();const pin=new THREE.Matrix4().copy(panel.matrixWorld).invert();for(const t of tips){const q=t.clone().applyMatrix4(pin);if(Math.abs(q.x)<.2&&Math.abs(q.y)<.125&&Math.abs(q.z)<.03){const u=(q.x+.2)/.4*640,v=(.125-q.y)/.25*400;if(v>190&&v<380){const i=Math.floor((u-14)/156);if(i>=0&&i<PB.length&&(u-14-i*156)<=144){hot=i;if(q.z<.012&&cool<=0){PB[i][1]();cool=.6}}}}}if(hot!==panel.userData.hot||now-(panel.userData.t||0)>300){panel.userData.hot=hot;panel.userData.t=now;drawPanel(hot)}}
+ respond(now,dt);
+ if(on3d||xr)renderer.render(scene,camera);
+ if(now-(loop.t||0)>250){loop.t=now;dbg.innerHTML=`STATUS · DEBUG<br>XR: ${xr?"immersive-vr":"desktop"} · ${xr?(handSeen?"hands":"controllers"):"keys"}<br>gesture: ${walk?"walk":turn?(turn>0?"turn left":"turn right"):"—"}<br>scale: ${maq?"model 1:70":"1:1 · eye 1.6 m"} · FPS ${Math.round(fps)}<br>room 8.4 × 6.0 × 3.6 m (assumed)`}}
+
+</script>
+</body>
+</html>
